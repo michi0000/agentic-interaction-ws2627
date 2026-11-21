@@ -21,7 +21,7 @@ if not MODEL:
 if not DATA_BASE_URL:
     raise ValueError("DATA_BASE_URL not set")
 
-TODAY = datetime.now().strftime("%Y-%m-%d")
+TODAY = datetime.today().date().isoformat()
 
 client = OpenAI(
     api_key=OPENAI_API_KEY,

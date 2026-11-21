@@ -2,11 +2,29 @@ import sys
 import json
 import time
 
-from .calendar_tool import TOOLS, get_calendar
+from .tools import TOOLS
+from .calendar_tool import get_calendar
+from .weather_tool import get_weather
+from .connection_tool import get_connection
 from .config import MODEL, TODAY, client
 from .event_logger import log_event
 
 MAX_STEPS = 15
+
+TOOL_HANDLERS = {
+    "get_calendar": lambda args: get_calendar(
+        date=args.get("date")
+    ),
+    "get_weather": lambda args: get_weather(
+        date=args.get("date"),
+        city=args.get("city")
+    ),
+    "get_connection": lambda args: get_connection(
+        date=args.get("date"),
+        departure=args.get("departure"),
+        destination=args.get("destination")
+    ),
+}
 
 # ------------------------------------------------------------------
 # Main
@@ -35,29 +53,46 @@ def main():
         {
             "role": "system",
             "content": (f"""
-                You are an assistant with access to calendar data.
+                You are an assistant with access to the following tools:
+
+                - get_calendar
+                - get_weather
+                - get_connection
 
                 Current date: {TODAY}
 
-                Rules:
-                - Calendar information may ONLY come from tool results.
-                - If calendar data is unavailable, say so.
-                - Never invent appointments.
-                - Never invent dates.
-                - Never invent participants.
-                - Never invent locations.
-                - Resolve relative dates using the current date.
-                - You may call tools multiple times.
-                - Continue calling tools until you have enough information.
-                - Then provide a final answer.
-                Never extrapolate calendar results from one day to another.
-                Never claim that a date has no appointments
-                unless get_calendar was called for exactly that date.
-                
-                Never summarize a week unless every day of that
-                week was loaded from the tool.If information is missing, ask for additional tool calls.
+                Tool rules:
 
-                - General knowledge questions may be answered normally.
+                Calendar:
+                - Appointment information may only come from get_calendar.
+                - Never invent appointments, locations or participants.
+
+                Weather:
+                - Weather information may only come from get_weather.
+                - Never invent forecasts, temperatures, rain or sunshine.
+
+                Train connections:
+                - Connection information may only come from get_connection.
+                - Never invent routes, departure times, arrival times or train services.
+
+                General rules:
+                - Always translate the citys for the weather and connection tools to German before calling the tools.
+                - If data is unavailable, say so.
+                - Do not infer missing information.
+                - Do not extrapolate between dates.
+                - Do not extrapolate between locations.
+                - Resolve relative dates using the current date.
+                - You may call multiple tools in sequence.
+                - Continue gathering information until the user's question can be answered.
+
+                - Compare calendar appointments with train departure and arrival times.
+                - Check whether travel plans conflict with appointments.
+                - Highlight scheduling conflicts explicitly.
+                - Suggest practical alternatives when they can be derived from the available data.
+
+                - Then provide a final answer.
+
+                General knowledge questions may be answered normally.
                 """
             ),
         },
@@ -210,13 +245,20 @@ def main():
                     ok=True,
                     duration_ms=duration_ms,
                 )
-                if tool_name == "get_calendar":
-                    result = get_calendar(args["date"])
-                    calendar_results.append(
-                        {"date": args["date"], "result": result}
-                    )
+                handler = TOOL_HANDLERS.get(tool_name)
+
+                if handler is None:
+                    result = {"error": f"Unknown tool: {tool_name}"}
                 else:
-                    result = {"error": "Unknown tool"}
+                    result = handler(args)
+
+                    calendar_results.append(
+                        {
+                            "tool": tool_name,
+                            "args": args,
+                            "result": result,
+                        }
+                    )
 
                 messages.append(
                     {

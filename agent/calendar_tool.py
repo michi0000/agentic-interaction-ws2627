@@ -12,6 +12,7 @@ def get_calendar(date: str):
     """
     start = time.time()
     url = f"{DATA_BASE_URL}/calendar/{date}.json"
+    print(url)
     try:
         response = requests.get(url, timeout=10)
         duration_ms = int((time.time() - start) * 1000)
@@ -57,8 +58,7 @@ def get_calendar(date: str):
         }
 
 
-TOOLS = [
-    {
+CALENDAR_TOOL = {
         "type": "function",
         "function": {
             "name": "get_calendar",
@@ -81,4 +81,4 @@ TOOLS = [
             }
         }
     }
-]
+
