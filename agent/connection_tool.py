@@ -12,7 +12,7 @@ def get_connection(date: str , departure: str, destination: str):
     """
     start = time.time()
     url = f"{DATA_BASE_URL}/transit/{normalize_location(departure)}/{normalize_location(destination)}/{date}.json"
-    print(url)
+   # print(url)
     try:
         response = requests.get(url, timeout=10)
         duration_ms = int((time.time() - start) * 1000)
@@ -66,6 +66,7 @@ CONNECTION_TOOL = {
                         "Read train connection information for a specific date and route. "
                         "Use whenever the user asks about train schedules, departure times, "
                         "arrival times, connections, routes, journeys or travel information."
+                        "Use for departure and destination only the city name, not the station name."
             ),
             "parameters": {
                 "type": "object",
@@ -76,14 +77,15 @@ CONNECTION_TOOL = {
                     },
                     "departure": {
                         "type": "string",
-                        "description": "Departure station"
+                        "description": "Departure city"
                     },
                     "destination": {
                         "type": "string",
-                        "description": "Destination station"
+                        "description": "Destination city"
                     }
                 },
-                "required": ["date", "departure", "destination"]
+                "required": ["date", "departure", "destination"],
+                "additionalProperties": False
             }
         }
     }

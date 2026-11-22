@@ -14,7 +14,7 @@ def get_weather(date: str , city: str):
     start = time.time()
     url = f"{DATA_BASE_URL}/weather/{normalize_location(city)}/{date}.json"
 
-    print(url)
+   # print(url)
     try:
         response = requests.get(url, timeout=10)
         duration_ms = int((time.time() - start) * 1000)
@@ -81,7 +81,8 @@ WEATHER_TOOL = {
                         "description": "City for which to retrieve weather information"
                     }
                 },
-                "required": ["date", "city"]
+                "required": ["date", "city"],
+                "additionalProperties": False
             }
         }
     }

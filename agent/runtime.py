@@ -9,7 +9,7 @@ from .connection_tool import get_connection
 from .config import MODEL, TODAY, client
 from .event_logger import log_event
 
-MAX_STEPS = 15
+MAX_STEPS = 10
 
 TOOL_HANDLERS = {
     "get_calendar": lambda args: get_calendar(
@@ -65,7 +65,7 @@ def main():
 
                 Calendar:
                 - Appointment information may only come from get_calendar.
-                - Never invent appointments, locations or participants.
+                - Never invent appointments, locations or participants. 
 
                 Weather:
                 - Weather information may only come from get_weather.
@@ -74,9 +74,11 @@ def main():
                 Train connections:
                 - Connection information may only come from get_connection.
                 - Never invent routes, departure times, arrival times or train services.
+                - If a calendar appointment overlaps with a train journey, explicitly say so.
 
                 General rules:
-                - Always translate the citys for the weather and connection tools to German before calling the tools.
+                - Always translate the citys for the weather and connection tools to German before calling the tools"
+                 "but the final answer should be in the question language.
                 - If data is unavailable, say so.
                 - Do not infer missing information.
                 - Do not extrapolate between dates.
@@ -90,7 +92,7 @@ def main():
                 - Highlight scheduling conflicts explicitly.
                 - Suggest practical alternatives when they can be derived from the available data.
 
-                - Then provide a final answer.
+                - Then provide a final answer in the same language as the user question.
 
                 General knowledge questions may be answered normally.
                 """
@@ -102,8 +104,8 @@ def main():
         }
     ]
 
-    # Store successfully retrieved calendar results.
-    calendar_results = []
+    # Store successfully retrieved tool results.
+    tool_results = []
 
     model_call_count = 0
 
@@ -123,7 +125,7 @@ def main():
         answer = (
             "Execution stopped because the model-call limit was reached. "
             "Calendar results gathered so far: "
-            f"{json.dumps(calendar_results, ensure_ascii=False)}. "
+            f"{json.dumps(tool_results, ensure_ascii=False)}. "
             "Dates not listed were not retrieved; please submit a new "
             "request for them."
         )
@@ -151,7 +153,7 @@ def main():
                     "Generate a user-facing partial result in the language "
                     "of the original request using ONLY these calendar "
                     "results:\n"
-                    f"{json.dumps(calendar_results, ensure_ascii=False)}\n\n"
+                    f"{json.dumps(tool_results, ensure_ascii=False)}\n\n"
                     "List the retrieved appointments and their details. "
                     "Clearly explain that execution stopped because the "
                     "model-call limit was reached. Dates not listed were not "
@@ -201,7 +203,11 @@ def main():
             assistant_message = response.choices[0].message
 
             if not assistant_message.tool_calls:
-                answer = assistant_message.content or ""
+                answer = assistant_message.content
+                if not answer:
+                        raise ValueError(
+                            "Model returned neither tool calls nor a final answer"
+                        )
                 print(answer)
                 log_event(
                     event="final",
@@ -252,7 +258,7 @@ def main():
                 else:
                     result = handler(args)
 
-                    calendar_results.append(
+                    tool_results.append(
                         {
                             "tool": tool_name,
                             "args": args,
@@ -325,12 +331,17 @@ def main():
             recovery_instruction = (
                 "The previous model response could not be processed. "
                 "Now generate the final answer in the language of the original request, without calling any tools. "
-                "The original request and the calendar calls that were actually executed, together with their results, are:\n"
-                f"{json.dumps(calendar_results, ensure_ascii=False)}\n"
-                "List the retrieved appointments and their details. Use only the calendar results provided above. "
-                "Do not claim either appointments or the absence of appointments for any date for which no calendar call is listed. "
-                "Explain that the issue occurred after the last listed calendar call; if no calendar call is listed, it occurred before the first call. "
-                "Ask the user to submit a new request for any dates that have not yet been retrieved."
+                "The original request and the tool calls that were actually executed, together with their results, are:\n"
+                f"{json.dumps(tool_results, ensure_ascii=False)}\n"
+                "Use only the information contained in those tool results.\n"
+                "- Do not invent appointments, weather forecasts, temperatures, rain, sunshine, routes, departure times, arrival times, or train services.\n"
+                "- If a requested date, city, departure, destination, or other information is not contained in the retrieved tool results, explicitly state that the information is unavailable.\n"
+                "- Do not infer missing information.\n"
+                "- Do not extrapolate between dates or locations.\n"
+                "- If both weather and connection data are available, include both in the answer.\n"
+                "- If calendar and connection data are available, mention any scheduling conflicts that can be directly derived from the retrieved data.\n"
+                "- Explain that a processing issue occurred after the last successful tool call.\n"
+                "- If important information could not be retrieved, ask the user to submit a new request."
             )
             recovery_messages = [
                 messages[0],
@@ -378,5 +389,3 @@ def main():
         sys.exit(1)
 
 
-if __name__ == "__main__":
-    main()

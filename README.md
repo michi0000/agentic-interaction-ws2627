@@ -1,6 +1,6 @@
 # Agentic Interaction WS26/27 – Exercise
 
-A simple Python agent that answers questions about calendar data using tool calls and a mock calendar API.
+A simple Python agent that answers questions using tool calls and mock data APIs.
 
 ## Requirements
 
@@ -48,14 +48,22 @@ From the repository root:
 python -m agent "What is on my calendar on 2026-11-02?"
 ```
 
+Example with multiple tools:
+
+```bash
+python -m agent "How do I get to Munich on 29 Oct 2026, and do I need an umbrella?"
+```
+
 ## How It Works
 
 1. Receive a user question.
 2. Send the question and tool definitions to the model.
-3. The model decides whether a tool call is required.
-4. The `get_calendar()` tool retrieves data from the calendar API.
-5. The tool result is sent back to the model.
+3. The model decides which tool or tools are required.
+4. One or more tools are executed.
+5. The tool results are sent back to the model.
 6. The model generates the final answer.
+
+The agent can combine results from multiple tools in a single interaction.
 
 ## Tools
 
@@ -75,6 +83,36 @@ API endpoint:
 {DATA_BASE_URL}/calendar/YYYY-MM-DD.json
 ```
 
+### get_weather(date, city)
+
+Reads weather information for a specific place and day.
+
+Example:
+
+```python
+get_weather("2026-10-29", "muenchen")
+```
+API endpoint:
+
+```text
+{DATA_BASE_URL}/weather/{city}/{YYYY-MM-DD}.json
+```
+
+### get_connections(date, departure, destination)
+
+Reads train connection data for a destination and day.
+
+Example:
+
+```python
+get_connections("2026-10-29", "muenchen", "ulm")
+```
+
+API endpoint:
+
+```text
+{DATA_BASE_URL}/transit/{departure}/{destination}/{YYYY-MM-DD}.json
+```
 
 ## Logging
 
