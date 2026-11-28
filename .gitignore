@@ -4,5 +4,8 @@
 logs/*
 !logs/.gitkeep
 
+var/*
+!var/.gitkeep
+
 __pycache__/
 *.pyc

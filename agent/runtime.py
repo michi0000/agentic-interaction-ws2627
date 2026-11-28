@@ -6,6 +6,7 @@ from .tools import TOOLS
 from .calendar_tool import get_calendar
 from .weather_tool import get_weather
 from .connection_tool import get_connection
+from .create_appointment_tool import create_appointment
 from .config import MODEL, TODAY, client
 from .event_logger import log_event
 
@@ -24,6 +25,14 @@ TOOL_HANDLERS = {
         departure=args.get("departure"),
         destination=args.get("destination")
     ),
+    "create_appointment": lambda args: create_appointment(
+        date=args.get("date"),
+        start=args.get("start"),
+        end=args.get("end"),
+        title=args.get("title"),
+        location=args.get("location", ""),
+        all_day=args.get("all_day", False)
+    )
 }
 
 # ------------------------------------------------------------------
