@@ -77,6 +77,7 @@ def create_appointment(
 
 CREATE_APPOINTMENT_TOOL = {
         "type": "function",
+        "isirreversible": True,
         "function": {
             "name": "create_appointment",
             "description": (
@@ -84,7 +85,7 @@ CREATE_APPOINTMENT_TOOL = {
                 "Use whenever the user wants to add,"
                 "schedule, book or create a meeting,"
                 "appointment or event."
-                "Always collect: date, start time, end time and title"
+                "Always collect: date and title"
             ),
             "parameters": {
                 "type": "object",
@@ -116,8 +117,6 @@ CREATE_APPOINTMENT_TOOL = {
                 },
                 "required": [
                     "date",
-                    "start",
-                    "end",
                     "title"
                 ],
                 "additionalProperties": False

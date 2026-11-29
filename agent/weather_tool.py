@@ -61,6 +61,7 @@ def get_weather(date: str , city: str):
 
 WEATHER_TOOL = {
         "type": "function",
+        "isirreversible": False,
         "function": {
             "name": "get_weather",
             "description": (

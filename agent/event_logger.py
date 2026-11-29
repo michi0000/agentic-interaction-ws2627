@@ -30,6 +30,7 @@ def log_event(
         "args": args,
         "ok": ok,
         "model": MODEL,
+        "condition": os.getenv("CONDITION"),
         "duration_ms": duration_ms,
     }
     with open(LOG_FILE, "a", encoding="utf-8") as f:

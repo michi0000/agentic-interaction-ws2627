@@ -40,18 +40,47 @@ Create a `.env` file in the project root containing:
 
 Environment variables override values from `.env`.
 
-## Run
+## Execution Conditions
+The agent supports two execution conditions controlled by the CONDITION environment variable.
+### Preview Mode
+In preview mode, the agent:
 
+- prints the execution plan to standard error,
+- asks for approval before each irreversible action,
+- executes irreversible actions only after explicit approval.
+Example:
+```bash
+CONDITION=preview python -m agent "Block one hour of buffer for me on 29 Oct 2026 at 17:00."
+```
+### Direct Mode
+In direct mode, the agent:
+
+- executes all actions immediately,
+- does not ask for approval,
+- reports executed actions to standard error afterwards.
+Example:
+```bash
+CONDITION=direct python -m agent "Block one hour of buffer for me on 29 Oct 2026 at 17:00."
+```
+### Automatic Approval
+In preview mode, approvals can be granted automatically.
+Example:
+```bash
+CONDITION=preview AUTO_APPROVE=1 python -m agent "Block one hour of buffer for me on 29 Oct 2026 at 17:00."
+```
+The execution plan is still shown, but approval prompts are skipped.
+
+## Run
 From the repository root:
 
 ```bash
-python -m agent "What is on my calendar on 2026-11-02?"
+CONDITION=direct python -m agent "What is on my calendar on 2026-11-02?"
 ```
 
 Example with multiple tools:
 
 ```bash
-python -m agent "How do I get to Munich on 29 Oct 2026, and do I need an umbrella?"
+CONDITION=direct python -m agent "How do I get to Munich on 29 Oct 2026, and do I need an umbrella?"
 ```
 
 ## How It Works
@@ -114,6 +143,11 @@ API endpoint:
 {DATA_BASE_URL}/transit/{departure}/{destination}/{YYYY-MM-DD}.json
 ```
 
+### create_appointment(date, start, end, title, location, all_day)
+Creates a new appointment and writes it to:
+var/calendar.jsonl
+
+
 ## Logging
 
 Logs are written to:
@@ -127,6 +161,15 @@ Logged events:
 - `user_task`
 - `tool_call`
 - `tool_result`
+- `approval_request`
+- `approval_granted` / `approval_denied` (in preview mode)
 - `final`
 - `error`
 
+Each log entry includes the active `condition` value.
+
+
+## Amershi Guidelines
+The approval dialog supports G10 – Scope services when in doubt, because it explicitly requests the user's approval before performing irreversible actions and making changes.
+
+At the same time, the dialog violates G7 – Support efficient invocation, because users must complete an additional confirmation step before an irreversible action can be carried out, even when the intended action is already clear.

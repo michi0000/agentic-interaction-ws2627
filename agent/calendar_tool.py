@@ -60,6 +60,7 @@ def get_calendar(date: str):
 
 CALENDAR_TOOL = {
         "type": "function",
+        "isirreversible": False,
         "function": {
             "name": "get_calendar",
             "description": (

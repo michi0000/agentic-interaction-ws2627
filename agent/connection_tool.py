@@ -60,6 +60,7 @@ def get_connection(date: str , departure: str, destination: str):
 
 CONNECTION_TOOL = {
         "type": "function",
+        "isirreversible": False,
         "function": {
             "name": "get_connection",
             "description": (

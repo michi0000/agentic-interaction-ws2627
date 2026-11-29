@@ -1,5 +1,6 @@
 import sys
 import json
+import os
 import time
 
 from .tools import TOOLS
@@ -12,6 +13,24 @@ from .event_logger import log_event
 
 MAX_STEPS = 10
 
+# Map each tool name to a boolean indicating if it is irreversible or not.
+TOOL_IRREVERSIBLE = {
+    tool["function"]["name"]: tool["isirreversible"]
+    for tool in TOOLS
+}
+
+# Remove the "isirreversible" field from the tool definitions before passing them to the model.
+MODEL_TOOLS = [
+    {
+        key: value
+        for key, value in tool.items()
+        if key != "isirreversible"
+    }
+    for tool in TOOLS
+]
+
+# Maps tool names returned by the model to the
+# corresponding Python callables that execute them.
 TOOL_HANDLERS = {
     "get_calendar": lambda args: get_calendar(
         date=args.get("date")
@@ -35,6 +54,49 @@ TOOL_HANDLERS = {
     )
 }
 
+def _show_plan(tool_calls):
+    print("Plan:", file=sys.stderr)
+    for tool_call in tool_calls:
+        name = tool_call.function.name
+        args = json.loads(tool_call.function.arguments)
+        marker = " [irreversible]" if TOOL_IRREVERSIBLE.get(name, False) else ""
+        print(
+            f"- {name}({json.dumps(args, ensure_ascii=False)}){marker}\n",
+            file=sys.stderr,
+        )
+
+def _approve_irreversible_action(tool_name, args):
+    log_event(
+        event="approval_request",
+        tool=tool_name,
+        args=args,
+        ok=True,
+    )
+
+    if os.environ.get("AUTO_APPROVE") == "1":
+        approved = True
+    else:
+        print(
+            "Approve irreversible action \n"
+            
+            f"- {tool_name}\n"
+            f"{json.dumps(args, ensure_ascii=False, indent=2)}\n"
+            f"[y/N]: ",
+            end="",
+            file=sys.stderr,
+            flush=True,
+        )
+        answer = sys.stdin.readline()
+        approved = answer.strip().casefold() in {"y", "yes", "j", "ja"}
+
+    log_event(
+        event="approval_granted" if approved else "approval_denied",
+        tool=tool_name,
+        args=args,
+        ok=approved,
+    )
+    return approved
+
 # ------------------------------------------------------------------
 # Main
 # ------------------------------------------------------------------
@@ -43,6 +105,17 @@ def main():
     # The agent expects exactly one user task.
     if len(sys.argv) != 2:
         print("Usage: python -m agent \"your question\"")
+        sys.exit(1)
+
+    condition = os.environ.get("CONDITION")
+    if condition not in {"preview", "direct"}:
+        message = "CONDITION must be set to 'preview' or 'direct'."
+        print(f"Error: {message}", file=sys.stderr)
+        log_event(
+            event="error",
+            args={"message": message},
+            ok=False,
+        )
         sys.exit(1)
 
     # read user task from command line
@@ -54,7 +127,6 @@ def main():
         ok=True,
     )
 
-
     # Initialize the conversation with system instructions.
     # These rules constrain the model to use only tool-provided
     # calendar information and prevent hallucinated appointments.
@@ -63,11 +135,10 @@ def main():
             "role": "system",
             "content": (f"""
                 You are an assistant with access to the following tools:
-
                 - get_calendar
                 - get_weather
                 - get_connection
-
+                - create_appointment
                 Current date: {TODAY}
 
                 Tool rules:
@@ -198,14 +269,13 @@ def main():
                 )
                 sys.exit(1)
 
-
             # Execute one model step.
             # The model decides whether additional tools are required
             # or whether a final answer can be produced.
             response = client.chat.completions.create(
                 model=MODEL,
                 messages=messages,
-                tools=TOOLS,
+                tools=MODEL_TOOLS,
                 temperature=0,
             )
             duration_ms = int((time.time() - start) * 1000)
@@ -248,6 +318,9 @@ def main():
                 }
             )
 
+            if condition == "preview":
+                _show_plan(tool_calls)
+
             # Execute all tool calls requested by the model.
             for tool_call in tool_calls:
                 tool_name = tool_call.function.name
@@ -265,7 +338,23 @@ def main():
                 if handler is None:
                     result = {"error": f"Unknown tool: {tool_name}"}
                 else:
-                    result = handler(args)
+                    is_irreversible = TOOL_IRREVERSIBLE[tool_name]
+                    approved = (
+                        condition != "preview"
+                        or not is_irreversible
+                        or _approve_irreversible_action(tool_name, args)
+                    )
+
+                    if not approved:
+                        result = {
+                            "approved": False,
+                            "message": (
+                                "The action was denied by the user."
+                                "Continue planning without it."
+                            ),
+                        }
+                    else:
+                        result = handler(args)
 
                     tool_results.append(
                         {
@@ -275,11 +364,16 @@ def main():
                         }
                     )
 
+                # print(
+                #     f"Report: {tool_name} -> "
+                #     f"{json.dumps(result, ensure_ascii=False)}",
+                #     file=sys.stderr,
+                # )
                 messages.append(
                     {
                         "role": "tool",
                         "tool_call_id": tool_call.id,
-                        "content": json.dumps(result),
+                        "content": json.dumps(result, ensure_ascii=False),
                     }
                 )
 
@@ -288,7 +382,6 @@ def main():
 
         if limit_summary_pending and model_call_count >= MAX_STEPS:
             report_step_limit_fallback()
-
 
     # Global error handling.
     except Exception as e:
@@ -330,7 +423,6 @@ def main():
             )
 
             sys.exit(1)
-
 
         # Handle parsing errors from the model response.
         if (
@@ -396,5 +488,3 @@ def main():
 
         print(f"Error: {e}")
         sys.exit(1)
-
-
