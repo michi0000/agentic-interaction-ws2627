@@ -83,9 +83,45 @@ Example with multiple tools:
 CONDITION=direct python -m agent "How do I get to Munich on 29 Oct 2026, and do I need an umbrella?"
 ```
 
+## Triggered Run
+ 
+The second entry point takes no task. The agent decides whether there is anything to do:
+ 
+```bash
+CONDITION=direct python -m agent --trigger
+```
+The decision what should be done comes from the signal contained in:
+ 
+```text
+{DATA_BASE_URL}/context.json
+```
+ 
+### Examples
+ 
+Inside quiet hours (the agent does nothing and says why):
+ 
+```bash
+NOW=2026-10-29T23:10 CONDITION=direct python -m agent --trigger
+```
+ 
+Outside quiet hours (the agent works on the signal):
+ 
+```bash
+NOW=2026-10-29T07:20 CONDITION=direct python -m agent --trigger
+```
+### Rules
+ 
+- The code, not the model, decides whether the agent acts.
+- Within quiet hours or without a signal, the agent does nothing and prints the reason. The model is not called.
+- The start of the quiet hours is included, the end is excluded. Quiet hours may span midnight.
+- The environment variable `NOW` replaces `now` from the context (same format). It only affects triggered runs.
+- One run handles one signal (the first one).
+- If there is a signal, it is turned into a task executed by the model.
+- `CONDITION` still decides whether the agent asks or executes directly. 
+
 ## How It Works
 
-1. Receive a user question.
+1. Receive a user question, or create a task from a signal (`--trigger`).
 2. Send the question and tool definitions to the model.
 3. The model decides which tool or tools are required.
 4. One or more tools are executed.
@@ -158,14 +194,18 @@ logs/"RUN-ID".log
 
 Logged events:
 
-- `user_task`
+- `user_task` (requested runs only)
+- `triggered_run` (triggered runs only, contains the signal and the generated task)
+- `triggered_no_action` (triggered runs only, contains the reason: `quiet_hours`, `no_signal` or `context_error`)
 - `tool_call`
 - `tool_result`
 - `approval_request`
 - `approval_granted` / `approval_denied` (in preview mode)
 - `final`
 - `error`
-
+ 
+A requested run starts with `user_task`. A triggered run can be told apart by `triggered_run` or `triggered_no_action`. For a run that works on a signal, `triggered_run` records the signal that triggered it.
+ 
 Each log entry includes the active `condition` value.
 
 

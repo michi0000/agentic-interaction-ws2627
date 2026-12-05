@@ -12,6 +12,7 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL")
 DATA_BASE_URL = os.getenv("DATA_BASE_URL")
 
+
 if not OPENAI_API_KEY:
     raise ValueError("OPENAI_API_KEY not set")
 if not OPENAI_BASE_URL:

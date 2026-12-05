@@ -10,6 +10,7 @@ from .connection_tool import get_connection
 from .create_appointment_tool import create_appointment
 from .config import MODEL, TODAY, client
 from .event_logger import log_event
+from .trigger import load_context, get_signal, is_quiet_hours, signal_to_task
 
 MAX_STEPS = 10
 
@@ -101,16 +102,41 @@ def _approve_irreversible_action(tool_name, args):
 # Main
 # ------------------------------------------------------------------
 def main():
-    # Validate command-line arguments.
-    # The agent expects exactly one user task.
-    if len(sys.argv) != 2:
-        print("Usage: python -m agent \"your question\"")
+    
+    # --------------------------------------------------
+    # Parse command line
+    # --------------------------------------------------
+    is_triggered = (
+        len(sys.argv) == 2 and
+        sys.argv[1] == "--trigger"
+    )
+
+    is_direct_task = (
+        len(sys.argv) == 2 and
+        sys.argv[1] != "--trigger"
+    )
+
+    if not is_triggered and not is_direct_task:
+        print(
+            "Usage:\n"
+            "python -m agent \"your question\"\n"
+            "python -m agent --trigger"
+        )
         sys.exit(1)
 
+    # --------------------------------------------------
+    # Validate CONDITION
+    # --------------------------------------------------
     condition = os.environ.get("CONDITION")
+
     if condition not in {"preview", "direct"}:
-        message = "CONDITION must be set to 'preview' or 'direct'."
+        message = (
+            "CONDITION must be set to "
+            "'preview' or 'direct'."
+        )
+
         print(f"Error: {message}", file=sys.stderr)
+
         log_event(
             event="error",
             args={"message": message},
@@ -118,14 +144,79 @@ def main():
         )
         sys.exit(1)
 
-    # read user task from command line
-    user_task = sys.argv[1]
+    # --------------------------------------------------
+    # DIRECT MODE
+    # python -m agent "task"
+    # --------------------------------------------------
+    
+    if is_direct_task:
+        today = TODAY
+        user_task = sys.argv[1]
 
-    log_event(
-        event="user_task",
-        args={"task": user_task},
-        ok=True,
-    )
+        log_event(
+            event="user_task",
+            args={"task": user_task},
+            ok=True,
+        )
+
+    # --------------------------------------------------
+    # TRIGGER MODE
+    # python -m agent --trigger
+    # --------------------------------------------------
+    else:
+        try:
+            context = load_context()
+            now = os.environ.get("NOW") or context.get("now")
+            quiet = is_quiet_hours(now, context.get("quiet_hours", ["00:00", "00:00"]))
+            today = now[:10]
+            home = context.get("home")
+        except Exception as e:
+            print(f"Nothing done: {e}")
+            log_event(
+                event="triggered_no_action",
+                args={"reason": "context_error", "details": str(e)},
+                ok=False,
+            )
+            sys.exit(1)
+      
+        if quiet:
+            print(f"Nothing done: {now} is inside quiet hours.")
+            log_event(
+                event="triggered_no_action",
+                args={"reason": "quiet_hours", "time": now,
+                      "signals": context.get("signals", [])},
+                ok=True,
+            )
+            return
+
+        signal = get_signal(context)
+
+        if signal is None:
+            print(
+                "Nothing to do: no signal."
+            )
+
+            log_event(
+                event="triggered_no_action",
+                args={
+                    "reason": "no_signal",
+                },
+                ok=True,
+            )
+
+            return
+
+        user_task = signal_to_task(signal, home, now)
+
+        log_event(
+            event="triggered_run",
+            args={
+                "signal": signal,
+                "task": user_task,
+            },
+            ok=True,
+        )
+
 
     # Initialize the conversation with system instructions.
     # These rules constrain the model to use only tool-provided
@@ -139,7 +230,7 @@ def main():
                 - get_weather
                 - get_connection
                 - create_appointment
-                Current date: {TODAY}
+                Current date: {today}
 
                 Tool rules:
 
@@ -364,11 +455,12 @@ def main():
                         }
                     )
 
-                # print(
-                #     f"Report: {tool_name} -> "
-                #     f"{json.dumps(result, ensure_ascii=False)}",
-                #     file=sys.stderr,
-                # )
+                if condition == "direct":
+                    print(
+                        f"Report: {tool_name} -> "
+                        f"{json.dumps(result, ensure_ascii=False)}",
+                        file=sys.stderr,
+                    )
                 messages.append(
                     {
                         "role": "tool",
