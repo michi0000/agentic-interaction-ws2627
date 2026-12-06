@@ -1,11 +1,9 @@
 """All texts that are sent to the model."""
 import json
 
-# general system prompt
-# These rules constrain the model to use only tool-provided
-# calendar information and prevent hallucinated appointments.
 
 def build_system_prompt(today):
+    """Return the system prompt including the current date."""
     return f"""
                 You are an assistant with access to the following tools:
                 - get_calendar
@@ -50,8 +48,8 @@ def build_system_prompt(today):
                 General knowledge questions may be answered normally.
                 """
 
-# system prompt for the final answer after the model-call limit has been reached
 def build_limit_instruction(tool_results):
+    """system prompt for the final answer after the model-call limit has been reached"""
     return (
         "The maximum number of model calls has been reached. "
         "Generate a user-facing partial result in the language "
@@ -65,8 +63,8 @@ def build_limit_instruction(tool_results):
         "Ask the user to submit a new request for those dates."
     )
 
-# system prompt for the final answer after a processing error has occurred
 def build_recovery_instruction(tool_results):
+    """ system prompt for the final answer after a processing error has occurred"""
     return (
         "The previous model response could not be processed. "
         "Now generate the final answer in the language of the original request, without calling any tools. "

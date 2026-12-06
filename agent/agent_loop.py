@@ -5,7 +5,7 @@ import time
 from .config import MODEL, MAX_STEPS, client
 from .event_logger import log_event
 from .prompts import build_system_prompt
-from .tool_runner import MODEL_TOOLS, show_plan, execute_tool_call
+from .Tools.tool_runner import MODEL_TOOLS, show_plan, execute_tool_call
 from .fallbacks import (
     step_limit_reached,
     summarize_at_step_limit,
@@ -15,7 +15,7 @@ from .fallbacks import (
 
 
 def _create_state(user_task, today):
-    """Everything the run has to remember."""
+    """Create the dictionary that holds everything the run has to remember."""
     return {
         # Initialize the conversation with system instructions.
         "messages": [
@@ -31,7 +31,7 @@ def _create_state(user_task, today):
 
 
 def _call_model(messages):
-    """Returns (assistant_message, duration_ms)."""
+    """Call the model once. Returns (assistant message, duration in ms)."""
     start = time.time()
     response = client.chat.completions.create(
         model=MODEL,
@@ -44,6 +44,7 @@ def _call_model(messages):
 
 
 def _finish(assistant_message, duration_ms):
+    """Print and log the final answer."""
     answer = assistant_message.content
     if not answer:
         raise ValueError(
@@ -59,7 +60,7 @@ def _finish(assistant_message, duration_ms):
 
 
 def _to_history_entry(assistant_message):
-    """The assistant message in the form needed for the next model call."""
+    """Convert the assistant message into the format needed for the next call."""
     return {
         "role": "assistant",
         "content": assistant_message.content,
@@ -78,6 +79,7 @@ def _to_history_entry(assistant_message):
 
 
 def _handle_tool_calls(assistant_message, condition, duration_ms, state):
+    """Run all requested tools and append their results to the conversation."""
     tool_calls = assistant_message.tool_calls
     state["messages"].append(_to_history_entry(assistant_message))
 
@@ -98,6 +100,7 @@ def _handle_tool_calls(assistant_message, condition, duration_ms, state):
 
 
 def run_agent(user_task, today, condition):
+    """Agent loop: ask the model, run tools, repeat until an answer or the step limit."""
     state = _create_state(user_task, today)
 
     try:

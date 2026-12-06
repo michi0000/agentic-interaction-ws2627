@@ -2,7 +2,7 @@ import json
 import time
 from pathlib import Path
 
-from .event_logger import log_event
+from ..event_logger import log_event
 
 CALENDAR_FILE = Path("var/calendar.jsonl")
 

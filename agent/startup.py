@@ -8,7 +8,7 @@ from .trigger import load_context, get_signal, is_quiet_hours, signal_to_task
 
 
 def check_command_line():
-    """Returns True for a triggered run, False for a requested task."""
+    """Validate arguments. Returns True for a triggered run, False for a user task."""
     if len(sys.argv) != 2:
         print(
             "Usage:\n"
@@ -20,6 +20,7 @@ def check_command_line():
 
 
 def read_condition():
+    """Return 'preview' or 'direct'; exit with an error if it is missing or invalid."""
     condition = os.environ.get("CONDITION")
 
     if condition not in {"preview", "direct"}:
@@ -40,7 +41,7 @@ def read_condition():
 
 
 def prepare_direct_task():
-    """Returns (user_task, today)."""
+    """Take the task from the command line. Returns (user_task, today)."""
     user_task = sys.argv[1]
 
     log_event(
@@ -52,13 +53,13 @@ def prepare_direct_task():
 
 
 def _log_no_action(args, ok=True):
+    """Log that a triggered run did nothing."""
     log_event(event="triggered_no_action", args=args, ok=ok)
 
 
 def prepare_triggered_task():
-    """
-    Returns (user_task, today), or None if the agent must do nothing.
-    """
+    """Decide in code whether to act. Returns (task, today) 
+        or None if there is nothing to do."""
     try:
         context = load_context()
         now = os.environ.get("NOW") or context.get("now")

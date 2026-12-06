@@ -9,11 +9,12 @@ from .prompts import build_limit_instruction, build_recovery_instruction
 
 
 def step_limit_reached(state):
+    """True if the model-call limit is reached after a pending summary."""
     return state["limit_pending"] and state["model_calls"] >= MAX_STEPS
 
 
 def _ask_without_tools(state, instruction):
-    """New model call with system prompt, original task and an instruction."""
+    """Ask the model once without tools, using the task plus an extra instruction."""
     messages = [
         state["messages"][0],
         state["messages"][1],
@@ -52,7 +53,7 @@ def report_step_limit_fallback(state):
 
 
 def summarize_at_step_limit(state):
-    """Last model call: partial result, then stop."""
+    """Ask the model for a partial result at the step limit, then exit."""
     start = time.time()
     answer = _ask_without_tools(state, build_limit_instruction(state["tool_results"]))
     duration_ms = int((time.time() - start) * 1000)
@@ -75,6 +76,7 @@ def summarize_at_step_limit(state):
 
 
 def _is_rate_limit(error_message):
+    """True if the error message looks like an API rate limit."""
     return (
         "429" in error_message
         or "rate limit" in error_message
@@ -83,6 +85,7 @@ def _is_rate_limit(error_message):
 
 
 def _report_rate_limit(error_message):
+    """Tell the user the API limit was reached and exit."""
     answer = (
         "The request could not be completed because the API usage limit "
         "has been reached.\n\n"
@@ -105,7 +108,7 @@ def _report_rate_limit(error_message):
 
 
 def _recover_from_parsing_error(state):
-    """One more model call without tools, based on the results so far."""
+    """Try one more model call without tools to still give a final answer."""
     try:
         if state["model_calls"] >= MAX_STEPS:
             raise ValueError(
@@ -139,7 +142,7 @@ def _recover_from_parsing_error(state):
 
 
 def handle_error(e, state):
-    """Global error handling."""
+    """Log the error and choose the right reaction: step limit, rate limit, parsing or generic."""
     log_event(
         event="error",
         args={"message": str(e)},

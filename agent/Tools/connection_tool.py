@@ -2,9 +2,9 @@ import time
 
 import requests
 
-from .config import DATA_BASE_URL
-from .event_logger import log_event
-from .utils import normalize_location
+from ..config import DATA_BASE_URL
+from ..event_logger import log_event
+from ..Utils.utils import normalize_location
 
 def get_connection(date: str , departure: str, destination: str):
     """

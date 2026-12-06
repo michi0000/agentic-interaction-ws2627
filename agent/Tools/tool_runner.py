@@ -7,7 +7,7 @@ from .calendar_tool import get_calendar, CALENDAR_TOOL
 from .weather_tool import get_weather, WEATHER_TOOL
 from .connection_tool import get_connection, CONNECTION_TOOL
 from .create_appointment_tool import create_appointment, CREATE_APPOINTMENT_TOOL
-from .event_logger import log_event
+from ..event_logger import log_event
 
 # all tools available to the model
 TOOLS = [
@@ -60,6 +60,7 @@ TOOL_HANDLERS = {
 
 # show planned tool calls 
 def show_plan(tool_calls):
+    """Print the planned tool calls to stderr."""
     print("Plan:", file=sys.stderr)
     for tool_call in tool_calls:
         name = tool_call.function.name
@@ -71,6 +72,7 @@ def show_plan(tool_calls):
         )
 
 def _approve_irreversible_action(tool_name, args):
+    """Ask for approval of an irreversible action and log the decision."""
     log_event(
         event="approval_request",
         tool=tool_name,
@@ -102,9 +104,9 @@ def _approve_irreversible_action(tool_name, args):
     )
     return approved
 
-# 
+
 def _run_if_allowed(tool_name, args, handler, condition):
-    """Asks for approval if necessary and runs the tool."""
+    """Run the tool if no approval is needed or it was granted, otherwise return a denial."""
     is_irreversible = TOOL_IRREVERSIBLE[tool_name]
     approved = (
         condition != "preview"
@@ -122,9 +124,9 @@ def _run_if_allowed(tool_name, args, handler, condition):
         }
     return handler(args)
 
-# execute one tool call, log the event and return its result
+
 def execute_tool_call(tool_call, condition, duration_ms, tool_results):
-    """Executes one tool call and returns its result."""
+    """Execute one tool call, log it and return its result."""
     tool_name = tool_call.function.name
     args = json.loads(tool_call.function.arguments)
 
@@ -148,10 +150,11 @@ def execute_tool_call(tool_call, condition, duration_ms, tool_results):
                 "result": result,
             }
         )
+    # if condition == "direct":
+    #     print(
+    #         f"Report: {tool_name} -> "
+    #         f"{json.dumps(result, ensure_ascii=False)}",
+    #         file=sys.stderr,
+    #     )
 
-    # print(
-    #     f"Report: {tool_name} -> "
-    #     f"{json.dumps(result, ensure_ascii=False)}",
-    #     file=sys.stderr,
-    # )
     return result

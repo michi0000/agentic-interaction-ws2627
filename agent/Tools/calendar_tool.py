@@ -2,8 +2,8 @@ import time
 
 import requests
 
-from .config import DATA_BASE_URL
-from .event_logger import log_event
+from ..config import DATA_BASE_URL
+from ..event_logger import log_event
 
 
 def get_calendar(date: str):

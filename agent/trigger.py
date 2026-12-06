@@ -4,6 +4,7 @@ import json
 from .config import DATA_BASE_URL
 
 def load_context():
+    """Fetch context.json from DATA_BASE_URL."""
     response = requests.get(f"{DATA_BASE_URL}/context.json", timeout=10)
 
     if response.status_code == 404:
@@ -16,6 +17,7 @@ def load_context():
     #     return json.load(f)
 
 def get_signal(context):
+    """Return the first signal of the context, or None if there is none."""
     signals = context.get("signals", [])
 
     if not signals:
@@ -24,6 +26,7 @@ def get_signal(context):
     return signals[0]
 
 def is_quiet_hours(now_str, quiet_hours):
+    """True if the given time lies within quiet hours (start included, end excluded)."""
     now = datetime.fromisoformat(now_str)
 
     current_minutes = now.hour * 60 + now.minute
@@ -53,6 +56,7 @@ def is_quiet_hours(now_str, quiet_hours):
     )
 
 def signal_to_task(signal, home, now):
+    """Turn a signal into a task text for the model."""
     return (f"""
         A signal appeared in the context. Work out what it requires and 
         handle it with the available tools.\n
