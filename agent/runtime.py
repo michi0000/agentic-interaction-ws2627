@@ -8,11 +8,11 @@ from .calendar_tool import get_calendar
 from .weather_tool import get_weather
 from .connection_tool import get_connection
 from .create_appointment_tool import create_appointment
-from .config import MODEL, TODAY, client
+from .config import MODEL, MAX_STEPS, TODAY, client
 from .event_logger import log_event
 from .trigger import load_context, get_signal, is_quiet_hours, signal_to_task
 
-MAX_STEPS = 10
+
 
 # Map each tool name to a boolean indicating if it is irreversible or not.
 TOOL_IRREVERSIBLE = {

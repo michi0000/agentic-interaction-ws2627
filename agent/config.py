@@ -23,6 +23,7 @@ if not DATA_BASE_URL:
     raise ValueError("DATA_BASE_URL not set")
 
 TODAY = datetime.today().date().isoformat()
+MAX_STEPS = 10 # max. model calls
 
 client = OpenAI(
     api_key=OPENAI_API_KEY,
