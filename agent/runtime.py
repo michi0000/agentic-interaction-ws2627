@@ -4,134 +4,36 @@ import os
 import time
 
 from .tool_runner import MODEL_TOOLS, show_plan, execute_tool_call
-from .config import MODEL, MAX_STEPS, TODAY, client
+from .config import MODEL, MAX_STEPS, client
 from .event_logger import log_event
 from .prompts import (
     build_system_prompt,
     build_limit_instruction,
     build_recovery_instruction,
 )
-from .trigger import load_context, get_signal, is_quiet_hours, signal_to_task
-
+from .startup import (
+    check_command_line,
+    read_condition,
+    prepare_direct_task,
+    prepare_triggered_task,
+)
 
 # ------------------------------------------------------------------
 # Main
 # ------------------------------------------------------------------
 def main():
-    
-    # --------------------------------------------------
-    # Parse command line
-    # --------------------------------------------------
-    is_triggered = (
-        len(sys.argv) == 2 and
-        sys.argv[1] == "--trigger"
-    )
+    is_triggered = check_command_line()
+    condition = read_condition()
 
-    is_direct_task = (
-        len(sys.argv) == 2 and
-        sys.argv[1] != "--trigger"
-    )
-
-    if not is_triggered and not is_direct_task:
-        print(
-            "Usage:\n"
-            "python -m agent \"your question\"\n"
-            "python -m agent --trigger"
-        )
-        sys.exit(1)
-
-    # --------------------------------------------------
-    # Validate CONDITION
-    # --------------------------------------------------
-    condition = os.environ.get("CONDITION")
-
-    if condition not in {"preview", "direct"}:
-        message = (
-            "CONDITION must be set to "
-            "'preview' or 'direct'."
-        )
-
-        print(f"Error: {message}", file=sys.stderr)
-
-        log_event(
-            event="error",
-            args={"message": message},
-            ok=False,
-        )
-        sys.exit(1)
-
-    # --------------------------------------------------
-    # DIRECT MODE
-    # python -m agent "task"
-    # --------------------------------------------------
-    
-    if is_direct_task:
-        today = TODAY
-        user_task = sys.argv[1]
-
-        log_event(
-            event="user_task",
-            args={"task": user_task},
-            ok=True,
-        )
-
-    # --------------------------------------------------
-    # TRIGGER MODE
-    # python -m agent --trigger
-    # --------------------------------------------------
+    if is_triggered:
+        prepared = prepare_triggered_task()
     else:
-        try:
-            context = load_context()
-            now = os.environ.get("NOW") or context.get("now")
-            quiet = is_quiet_hours(now, context.get("quiet_hours", ["00:00", "00:00"]))
-            today = now[:10]
-            home = context.get("home")
-        except Exception as e:
-            print(f"Nothing done: {e}")
-            log_event(
-                event="triggered_no_action",
-                args={"reason": "context_error", "details": str(e)},
-                ok=False,
-            )
-            sys.exit(1)
-      
-        if quiet:
-            print(f"Nothing done: {now} is inside quiet hours.")
-            log_event(
-                event="triggered_no_action",
-                args={"reason": "quiet_hours", "time": now,
-                      "signals": context.get("signals", [])},
-                ok=True,
-            )
-            return
+        prepared = prepare_direct_task()
 
-        signal = get_signal(context)
+    if prepared is None:  # triggered run with nothing to do
+        return
 
-        if signal is None:
-            print(
-                "Nothing to do: no signal."
-            )
-
-            log_event(
-                event="triggered_no_action",
-                args={
-                    "reason": "no_signal",
-                },
-                ok=True,
-            )
-
-            return
-
-        user_task = signal_to_task(signal, home, now)
-
-        log_event(
-            event="triggered_run",
-            args={
-                "signal": signal,
-                "task": user_task,
-            },
-            ok=True,
-        )
+    user_task, today = prepared
 
 
     # Initialize the conversation with system instructions.
